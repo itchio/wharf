@@ -105,6 +105,11 @@ func (sk *safeKeeper) getBlockValidator() (BlockValidator, error) {
 		return nil, err
 	}
 
+	// the signature is only read once
+	if closer, ok := source.(io.Closer); ok {
+		defer closer.Close()
+	}
+
 	sigInfo, err := ReadSignature(sk.ctx, source)
 	if err != nil {
 		sk.sigError = err
