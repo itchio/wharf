@@ -1,7 +1,7 @@
 package werrors
 
-import "errors"
+import "context"
 
-// Returned by a function when a context is cancelled before
-// we could finish
-var ErrCancelled = errors.New("cancelled")
+// ErrCancelled is returned when a context is cancelled before a function
+// could finish. It is context.Canceled, so errors.Is works either way.
+var ErrCancelled = context.Canceled

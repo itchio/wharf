@@ -3,8 +3,6 @@ package ctxcopy
 import (
 	"context"
 	"io"
-
-	"github.com/itchio/wharf/werrors"
 )
 
 const threshold int64 = 256 * 1024
@@ -43,7 +41,7 @@ func DoBuffer(ctx context.Context, dst io.Writer, src io.Reader, buf []byte) (in
 			counter = 0
 			select {
 			case <-ctx.Done():
-				return copied, werrors.ErrCancelled
+				return copied, ctx.Err()
 			default:
 				// keep going
 			}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/itchio/wharf/werrors"
 	"github.com/pkg/errors"
 )
 
@@ -13,7 +12,7 @@ type Task func() error
 
 // Do runs all tasks, and returns when 1) all tasks have
 // completed without errors 2) the context has been canceled
-// (returns werrors.ErrCancelled), 3) as soon as one of the
+// (returns its error), 3) as soon as one of the
 // tasks has returned a non-nil error
 func Do(ctx context.Context, tasks ...Task) error {
 	n := len(tasks)
@@ -37,7 +36,7 @@ func Do(ctx context.Context, tasks ...Task) error {
 				return errors.WithStack(err)
 			}
 		case <-ctx.Done():
-			return werrors.ErrCancelled
+			return ctx.Err()
 		}
 	}
 	return nil

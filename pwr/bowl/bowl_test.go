@@ -1,6 +1,7 @@
 package bowl_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -177,7 +178,7 @@ func runScenario(t *testing.T, params *bowlerParams) {
 
 	// fresh bowl
 	params.makeBowl = func(p *makeBowlParams) (bowl.Bowl, bowlMode) {
-		b, err := bowl.NewFreshBowl(bowl.FreshBowlParams{
+		b, err := bowl.NewFreshBowl(context.Background(), bowl.FreshBowlParams{
 			SourceContainer: p.SourceContainer,
 			TargetContainer: p.TargetContainer,
 			TargetPool:      p.TargetPool,

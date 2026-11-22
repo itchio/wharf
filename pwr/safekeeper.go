@@ -17,6 +17,9 @@ type fileBlocks = map[int]error
 type safeKeeper struct {
 	inner lake.Pool
 
+	// passed to the signature read, which happens on the first block
+	// validation, long after NewSafeKeeper returns
+	ctx  context.Context
 	open SafeKeeperOpen
 
 	blockValidatorLock sync.Mutex
@@ -36,7 +39,7 @@ type SafeKeeperParams struct {
 	Open  SafeKeeperOpen
 }
 
-func NewSafeKeeper(params SafeKeeperParams) (lake.Pool, error) {
+func NewSafeKeeper(ctx context.Context, params SafeKeeperParams) (lake.Pool, error) {
 	if params.Inner == nil {
 		return nil, errors.New("SafeKeeperParams.Inner can't be nil")
 	}
@@ -45,6 +48,7 @@ func NewSafeKeeper(params SafeKeeperParams) (lake.Pool, error) {
 	}
 
 	sk := &safeKeeper{
+		ctx:   ctx,
 		inner: params.Inner,
 		open:  params.Open,
 
@@ -101,12 +105,7 @@ func (sk *safeKeeper) getBlockValidator() (BlockValidator, error) {
 		return nil, err
 	}
 
-	// this seems bad, because it could hang forever, but
-	// *hopefully* all our "network file" timeouts are set up
-	// correctly so it doesn't.
-	ctx := context.Background()
-
-	sigInfo, err := ReadSignature(ctx, source)
+	sigInfo, err := ReadSignature(sk.ctx, source)
 	if err != nil {
 		sk.sigError = err
 		return nil, err

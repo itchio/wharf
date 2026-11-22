@@ -1,6 +1,7 @@
 package bowl
 
 import (
+	"context"
 	"io"
 	"os"
 
@@ -37,7 +38,7 @@ type FreshBowlParams struct {
 
 // NewFreshBowl returns a bowl that applies all writes to
 // a given (initially empty) directory.
-func NewFreshBowl(params FreshBowlParams) (Bowl, error) {
+func NewFreshBowl(ctx context.Context, params FreshBowlParams) (Bowl, error) {
 	// input validation
 
 	if params.TargetContainer == nil {
@@ -58,7 +59,7 @@ func NewFreshBowl(params FreshBowlParams) (Bowl, error) {
 
 	outputPool := fspool.New(params.SourceContainer, params.OutputFolder)
 
-	err := params.SourceContainer.Prepare(params.OutputFolder)
+	err := params.SourceContainer.Prepare(ctx, params.OutputFolder)
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}

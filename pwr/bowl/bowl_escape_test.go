@@ -1,6 +1,7 @@
 package bowl
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -208,7 +209,7 @@ func Test_FreshBowlRefusesEscapingPath(t *testing.T) {
 	output, _, outside := layout(t)
 	source := &tlc.Container{Files: []*tlc.File{{Path: "../outside/escape.txt", Mode: 0o644, Size: 5}}}
 	// Prepare runs inside NewFreshBowl; that is where the escape used to happen.
-	_, err := NewFreshBowl(FreshBowlParams{
+	_, err := NewFreshBowl(context.Background(), FreshBowlParams{
 		TargetContainer: &tlc.Container{},
 		SourceContainer: source,
 		TargetPool:      fspool.New(&tlc.Container{}, output),

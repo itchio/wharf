@@ -16,7 +16,6 @@ import (
 	"github.com/itchio/httpkit/eos/option"
 
 	"github.com/itchio/wharf/ctxcopy"
-	"github.com/itchio/wharf/werrors"
 
 	"github.com/itchio/arkive/zip"
 
@@ -213,7 +212,7 @@ func (ah *ArchiveHealer) Do(parentCtx context.Context, container *tlc.Container,
 	for wound := range wounds {
 		select {
 		case <-ctx.Done():
-			return werrors.ErrCancelled
+			return ctx.Err()
 		default:
 			// keep going!
 		}
@@ -302,7 +301,7 @@ func (ah *ArchiveHealer) healOne(ctx context.Context, sourcePool lake.Pool, targ
 		case <-lock:
 			// keep going
 		case <-ctx.Done():
-			return werrors.ErrCancelled
+			return ctx.Err()
 		}
 	}
 

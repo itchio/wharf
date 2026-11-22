@@ -1,6 +1,7 @@
 package archiver
 
 import (
+	"context"
 	stdErrors "errors"
 	"fmt"
 	"io"
@@ -9,12 +10,14 @@ import (
 	"runtime"
 	"strconv"
 	"sync"
+	"sync/atomic"
 
 	"github.com/itchio/arkive/zip"
 
 	"github.com/itchio/headway/counter"
 	"github.com/itchio/headway/state"
 
+	"github.com/itchio/wharf/ctxcopy"
 	"github.com/pkg/errors"
 )
 
@@ -27,10 +30,15 @@ func wrapInsecurePath(err error) error {
 	return errors.WithStack(err)
 }
 
-func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSettings) (*ExtractResult, error) {
-	dirCount := 0
-	regCount := 0
-	symlinkCount := 0
+// ExtractZip returns once every worker has stopped, including when ctx is
+// cancelled. The resume file is only removed on success.
+func ExtractZip(ctx context.Context, readerAt io.ReaderAt, size int64, dir string, settings ExtractSettings) (*ExtractResult, error) {
+	// cancelled on the first error, so the other workers stop mid-entry
+	// instead of finishing theirs
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var dirCount, regCount, symlinkCount atomic.Int64
 
 	reader, err := zip.NewReader(readerAt, size)
 	if err != nil {
@@ -71,12 +79,30 @@ func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSe
 
 	warnedAboutWrite := false
 
+	// Workers finish entries out of order, and resuming skips everything up
+	// to the saved index, so only save the index below which all are done.
+	var progressMutex sync.Mutex
+	finished := make(map[int]bool)
+	allDoneUpTo := lastDoneIndex
+
 	writeProgress := func(fileIndex int) {
 		if settings.ResumeFrom == "" {
 			return
 		}
 
-		payload := fmt.Sprintf("%d", fileIndex)
+		progressMutex.Lock()
+		defer progressMutex.Unlock()
+
+		finished[fileIndex] = true
+		if !finished[allDoneUpTo+1] {
+			return
+		}
+		for finished[allDoneUpTo+1] {
+			allDoneUpTo++
+			delete(finished, allDoneUpTo)
+		}
+
+		payload := fmt.Sprintf("%d", allDoneUpTo)
 
 		wErr := os.WriteFile(settings.ResumeFrom, []byte(payload), 0644)
 		if wErr != nil {
@@ -87,17 +113,6 @@ func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSe
 			return
 		}
 	}
-
-	defer func() {
-		if settings.ResumeFrom == "" {
-			return
-		}
-
-		rErr := os.Remove(settings.ResumeFrom)
-		if rErr != nil {
-			settings.Consumer.Warnf("Couldn't remove resume file: %s", rErr.Error())
-		}
-	}()
 
 	if settings.OnUncompressedSizeKnown != nil {
 		settings.OnUncompressedSizeKnown(totalSize)
@@ -173,7 +188,7 @@ func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSe
 								return errors.WithStack(err)
 							}
 						}
-						dirCount++
+						dirCount.Add(1)
 					} else if mode&os.ModeSymlink > 0 && !windows {
 						fileReader, fErr := file.Open()
 						if fErr != nil {
@@ -198,9 +213,9 @@ func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSe
 								return errors.WithStack(lErr)
 							}
 						}
-						symlinkCount++
+						symlinkCount.Add(1)
 					} else {
-						regCount++
+						regCount.Add(1)
 
 						fileReader, fErr := file.Open()
 						if fErr != nil {
@@ -220,12 +235,12 @@ func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSe
 						}, fileReader)
 
 						if settings.DryRun {
-							_, err = io.Copy(io.Discard, countingReader)
+							_, err = ctxcopy.Do(ctx, io.Discard, countingReader)
 							if err != nil {
 								return errors.WithStack(err)
 							}
 						} else {
-							err = CopyFile(filename, os.FileMode(mode&LuckyMode|ModeMask), countingReader)
+							err = CopyFile(ctx, filename, os.FileMode(mode&LuckyMode|ModeMask), countingReader)
 							if err != nil {
 								return errors.WithStack(err)
 							}
@@ -246,29 +261,56 @@ func ExtractZip(readerAt io.ReaderAt, size int64, dir string, settings ExtractSe
 		}()
 	}
 
+	var firstErr error
+	running := numWorkers
+
+dispatch:
 	for fileIndex := range reader.File {
+		// select picks at random when a worker is idle and ctx is done
+		if err := ctx.Err(); err != nil {
+			firstErr = errors.WithStack(err)
+			break
+		}
+
 		select {
 		case fileIndices <- fileIndex:
 			// sent work, yay!
 		case err := <-errs:
-			// abort everything
-			close(fileIndices)
-			return nil, err
+			// a worker only exits early on error: abort everything
+			running--
+			firstErr = err
+			cancel()
+			break dispatch
+		case <-ctx.Done():
+			firstErr = errors.WithStack(ctx.Err())
+			break dispatch
 		}
 	}
 
+	// wait for every worker, so none is still writing when we return
 	close(fileIndices)
-	for i := 0; i < numWorkers; i++ {
+	for ; running > 0; running-- {
 		err := <-errs
-		if err != nil {
-			return nil, err
+		if err != nil && firstErr == nil {
+			firstErr = err
+			cancel()
+		}
+	}
+	if firstErr != nil {
+		return nil, firstErr
+	}
+
+	if settings.ResumeFrom != "" {
+		rErr := os.Remove(settings.ResumeFrom)
+		if rErr != nil {
+			settings.Consumer.Warnf("Couldn't remove resume file: %s", rErr.Error())
 		}
 	}
 
 	return &ExtractResult{
-		Dirs:     dirCount,
-		Files:    regCount,
-		Symlinks: symlinkCount,
+		Dirs:     int(dirCount.Load()),
+		Files:    int(regCount.Load()),
+		Symlinks: int(symlinkCount.Load()),
 	}, nil
 }
 

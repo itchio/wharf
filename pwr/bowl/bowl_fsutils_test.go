@@ -88,7 +88,7 @@ func runBowler(t *testing.T, params *bowlerParams) {
 	}
 	params.makeTarget(bp)
 
-	targetContainer, err := tlc.WalkDir(targetFolder, tlc.WalkOpts{})
+	targetContainer, err := tlc.WalkDir(context.Background(), targetFolder, tlc.WalkOpts{})
 	must(t, err)
 	b.TargetContainer = targetContainer
 
@@ -102,7 +102,7 @@ func runBowler(t *testing.T, params *bowlerParams) {
 	}
 	params.apply(bs)
 
-	sourceContainer, err := tlc.WalkDir(refFolder, tlc.WalkOpts{})
+	sourceContainer, err := tlc.WalkDir(context.Background(), refFolder, tlc.WalkOpts{})
 	must(t, err)
 	b.SourceContainer = sourceContainer
 
@@ -149,9 +149,9 @@ func runBowler(t *testing.T, params *bowlerParams) {
 	}
 
 	if outFolder != "" {
-		refContainer, err := tlc.WalkDir(refFolder, tlc.WalkOpts{})
+		refContainer, err := tlc.WalkDir(context.Background(), refFolder, tlc.WalkOpts{})
 		must(t, err)
-		outContainer, err := tlc.WalkDir(outFolder, tlc.WalkOpts{})
+		outContainer, err := tlc.WalkDir(context.Background(), outFolder, tlc.WalkOpts{})
 		must(t, err)
 
 		must(t, refContainer.EnsureEqual(outContainer))

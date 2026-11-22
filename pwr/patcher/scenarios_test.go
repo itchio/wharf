@@ -875,7 +875,7 @@ func runSinglePatchingScenario(t *testing.T, scenario patchScenario, direction S
 					targetPool := fspool.New(p.GetTargetContainer(), v1)
 					defer targetPool.Close()
 
-					b, err := bowl.NewFreshBowl(bowl.FreshBowlParams{
+					b, err := bowl.NewFreshBowl(context.Background(), bowl.FreshBowlParams{
 						SourceContainer: p.GetSourceContainer(),
 						TargetContainer: p.GetTargetContainer(),
 						TargetPool:      targetPool,

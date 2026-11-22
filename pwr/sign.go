@@ -9,7 +9,6 @@ import (
 	"github.com/itchio/lake"
 	"github.com/itchio/lake/tlc"
 	"github.com/itchio/savior"
-	"github.com/itchio/wharf/werrors"
 	"github.com/itchio/wharf/wire"
 	"github.com/itchio/wharf/wsync"
 	"github.com/pkg/errors"
@@ -61,7 +60,7 @@ func ComputeSignatureToWriter(ctx context.Context, container *tlc.Container, poo
 	for fileIndex, f := range container.Files {
 		select {
 		case <-ctx.Done():
-			return werrors.ErrCancelled
+			return ctx.Err()
 		default:
 			// keep going!
 		}
@@ -124,7 +123,7 @@ func ReadSignature(ctx context.Context, signatureReader savior.SeekSource) (*Sig
 	for fileIndex, f := range container.Files {
 		select {
 		case <-ctx.Done():
-			return nil, werrors.ErrCancelled
+			return nil, ctx.Err()
 		default:
 			// keep going!
 		}

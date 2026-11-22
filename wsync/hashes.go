@@ -6,8 +6,6 @@ import (
 	"context"
 	"io"
 
-	"github.com/itchio/wharf/werrors"
-
 	"github.com/itchio/wharf/splitfunc"
 	"github.com/pkg/errors"
 )
@@ -55,7 +53,7 @@ func (ctx *Context) CreateSignature(cctx context.Context, fileIndex int64, fileR
 			cancelCounter = 0
 			select {
 			case <-cctx.Done():
-				return werrors.ErrCancelled
+				return cctx.Err()
 			default:
 				// keep going
 			}

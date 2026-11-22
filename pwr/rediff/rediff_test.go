@@ -268,7 +268,7 @@ func runRediffScenario(t *testing.T, scenario rediffScenario) {
 	wtest.CpDir(t, v1, v1Before)
 
 	func() {
-		err := patcher.PatchFresh(patcher.PatchFreshParams{
+		err := patcher.PatchFresh(context.Background(), patcher.PatchFreshParams{
 			PatchReader: seeksource.FromBytes(patchBuffer.Bytes()),
 
 			TargetDir: v1Before,
@@ -332,7 +332,7 @@ func runRediffScenario(t *testing.T, scenario rediffScenario) {
 		wtest.CpDir(t, v1, v1Before)
 
 		func() {
-			err := patcher.PatchFresh(patcher.PatchFreshParams{
+			err := patcher.PatchFresh(context.Background(), patcher.PatchFreshParams{
 				PatchReader: seeksource.FromBytes(optimizedPatchBuffer.Bytes()),
 
 				TargetDir: v1Before,

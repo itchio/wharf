@@ -44,6 +44,10 @@ func ExtractTar(ctx context.Context, archive string, dir string, settings Extrac
 	tarReader := tar.NewReader(countingReader)
 
 	for {
+		if err := ctx.Err(); err != nil {
+			return nil, errors.WithStack(err)
+		}
+
 		header, err := tarReader.Next()
 		if err != nil {
 			if errors.Cause(err) == io.EOF {
@@ -68,7 +72,7 @@ func ExtractTar(ctx context.Context, archive string, dir string, settings Extrac
 
 		case tar.TypeReg:
 			settings.Consumer.Debugf("extract %s", filename)
-			err = CopyFile(filename, os.FileMode(header.Mode&LuckyMode|ModeMask), tarReader)
+			err = CopyFile(ctx, filename, os.FileMode(header.Mode&LuckyMode|ModeMask), tarReader)
 			if err != nil {
 				return nil, errors.WithStack(err)
 			}

@@ -14,6 +14,7 @@ import (
 	"github.com/itchio/httpkit/eos/option"
 	"github.com/itchio/httpkit/htfs"
 
+	"github.com/itchio/wharf/ctxcopy"
 	"github.com/pkg/errors"
 )
 
@@ -81,7 +82,7 @@ func ExtractPath(ctx context.Context, archive string, destPath string, settings 
 		}
 	}()
 
-	result, err = Extract(file, stat.Size(), destPath, settings)
+	result, err = Extract(ctx, file, stat.Size(), destPath, settings)
 
 	if err != nil {
 		return nil, errors.WithStack(err)
@@ -89,8 +90,8 @@ func ExtractPath(ctx context.Context, archive string, destPath string, settings 
 	return result, nil
 }
 
-func Extract(readerAt io.ReaderAt, size int64, destPath string, settings ExtractSettings) (*ExtractResult, error) {
-	result, err := ExtractZip(readerAt, size, destPath, settings)
+func Extract(ctx context.Context, readerAt io.ReaderAt, size int64, destPath string, settings ExtractSettings) (*ExtractResult, error) {
+	result, err := ExtractZip(ctx, readerAt, size, destPath, settings)
 	if err != nil {
 		return nil, errors.WithStack(err)
 	}
@@ -247,7 +248,7 @@ func Symlink(linkname string, filename string, consumer *state.Consumer) error {
 	return nil
 }
 
-func CopyFile(filename string, mode os.FileMode, fileReader io.Reader) error {
+func CopyFile(ctx context.Context, filename string, mode os.FileMode, fileReader io.Reader) error {
 	err := os.RemoveAll(filename)
 	if err != nil {
 		return errors.WithStack(err)
@@ -265,7 +266,7 @@ func CopyFile(filename string, mode os.FileMode, fileReader io.Reader) error {
 	}
 	defer writer.Close()
 
-	_, err = io.Copy(writer, fileReader)
+	_, err = ctxcopy.Do(ctx, writer, fileReader)
 	if err != nil {
 		return errors.WithStack(err)
 	}

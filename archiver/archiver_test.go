@@ -245,7 +245,7 @@ func Test_ZipRejectsPathTraversal(t *testing.T) {
 		{name: "../outside.txt", body: "zip-owned", mode: 0644},
 	})
 
-	_, err = Extract(bytes.NewReader(payload), int64(len(payload)), destDir, ExtractSettings{
+	_, err = Extract(context.Background(), bytes.NewReader(payload), int64(len(payload)), destDir, ExtractSettings{
 		Consumer:    &state.Consumer{},
 		Concurrency: 1,
 	})
@@ -342,11 +342,34 @@ func Test_ZipRejectsSymlinkTraversal(t *testing.T) {
 		{name: "pivot/pivoted.txt", body: "zip-owned", mode: 0644},
 	})
 
-	_, err = Extract(bytes.NewReader(payload), int64(len(payload)), destDir, ExtractSettings{
+	_, err = Extract(context.Background(), bytes.NewReader(payload), int64(len(payload)), destDir, ExtractSettings{
 		Consumer:    &state.Consumer{},
 		Concurrency: 1,
 	})
 	assert.Error(t, err)
 	assert.True(t, stdErrors.Is(err, ErrPathTraversal))
 	assert.Equal(t, "before", readFile(t, outsidePath))
+}
+
+func Test_ZipCancelKeepsResumeFile(t *testing.T) {
+	tmpPath := t.TempDir()
+	resumePath := filepath.Join(tmpPath, "resume")
+	mustWriteFile(t, resumePath, "0")
+
+	payload := buildZip(t, []zipTestEntry{
+		{name: "a.txt", body: "a", mode: 0644},
+		{name: "b.txt", body: "b", mode: 0644},
+		{name: "c.txt", body: "c", mode: 0644},
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := Extract(ctx, bytes.NewReader(payload), int64(len(payload)), filepath.Join(tmpPath, "dest"), ExtractSettings{
+		Consumer:    &state.Consumer{},
+		Concurrency: 2,
+		ResumeFrom:  resumePath,
+	})
+	assert.ErrorIs(t, err, context.Canceled)
+	assert.Equal(t, "0", readFile(t, resumePath))
 }
