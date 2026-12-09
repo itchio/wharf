@@ -74,8 +74,8 @@ github.com/itchio/go-brotli v0.0.0-20261025215007-eae0c1b3416b/go.mod h1:9mEFT8n
 github.com/itchio/headway v0.0.0-20191015112415-46f64dd4d524/go.mod h1:Iif+7HeesRB0PvTYf0gOIFX8lj0za0SUsWryENQYt1E=
 github.com/itchio/headway v0.0.0-20251229214354-da882c8b5dd4 h1:vOYjkMs+aVNeHU0d6MCctyEyxn02n0l3Zw6dsU9AsEs=
 github.com/itchio/headway v0.0.0-20251229214354-da882c8b5dd4/go.mod h1:1/4tbTrV3G/Su53pnKBpa5mv3cVkLweRAq/xRnulSQI=
-github.com/itchio/httpkit v0.0.0-20261014203241-1452ce76013a h1:o7HIv/dtyPyD9sC8bSxEbOqZhjrkfCKPadvN/79lJik=
-github.com/itchio/httpkit v0.0.0-20261014203241-1452ce76013a/go.mod h1:rbLr08UlPVYgoXuj3ZoCCZtWO8WtCtArM4/Eti+CXi4=
+github.com/itchio/httpkit v0.0.0-20261209005224-740cf4079914 h1:o1ZFfktj0nexqskTpkHiBjhVwujSWZZJuRXhPvNKZDE=
+github.com/itchio/httpkit v0.0.0-20261209005224-740cf4079914/go.mod h1:rbLr08UlPVYgoXuj3ZoCCZtWO8WtCtArM4/Eti+CXi4=
 github.com/itchio/kompress v0.0.0-20200301155538-5c2eecce9e51 h1:jipXtdsZClshNO8fKK8ItiVyqE9bKA09as+qjW/yjG0=
 github.com/itchio/kompress v0.0.0-20200301155538-5c2eecce9e51/go.mod h1:iLS+Eq+S26jTC4pbdDH6N5XtDqrjb4IOXtjj1HCzbuk=
 github.com/itchio/lake v0.0.0-20261122050844-c3a57f1b367d h1:qyGau50rMXO+7jFwXkb2LMlGbloaLapOaINvGhvKLg0=

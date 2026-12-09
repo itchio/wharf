@@ -9,7 +9,7 @@ require (
 	github.com/itchio/arkive v0.0.0-20260428180635-32e8e9c72151
 	github.com/itchio/go-brotli v0.0.0-20261025215007-eae0c1b3416b
 	github.com/itchio/headway v0.0.0-20251229214354-da882c8b5dd4
-	github.com/itchio/httpkit v0.0.0-20261014203241-1452ce76013a
+	github.com/itchio/httpkit v0.0.0-20261209005224-740cf4079914
 	github.com/itchio/lake v0.0.0-20261122050844-c3a57f1b367d
 	github.com/itchio/randsource v0.0.0-20260216215536-1b48147d46e5
 	github.com/itchio/savior v0.0.0-20261014002740-9a7f4832f631
