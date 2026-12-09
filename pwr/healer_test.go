@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -246,4 +247,63 @@ func Test_ValidatorRejectsWoundsPathWithHealArchive(t *testing.T) {
 	}
 	err := vc.Validate(context.Background(), t.TempDir(), &SignatureInfo{Container: &tlc.Container{}})
 	assert.ErrorContains(t, err, "cannot both be set")
+}
+
+type closeCountingFile struct {
+	eos.File
+	closes atomic.Int32
+}
+
+func (f *closeCountingFile) Close() error {
+	f.closes.Add(1)
+	return f.File.Close()
+}
+
+// An early return from Do must not leave the heal goroutine running: the
+// archive it is opening (or reading) has to be closed, exactly once, by
+// the time Do returns.
+func Test_ArchiveHealerEarlyReturnClosesArchive(t *testing.T) {
+	notAZip, err := os.Open(os.Args[0])
+	assert.NoError(t, err)
+	archive := &closeCountingFile{File: notAZip}
+
+	opening := make(chan struct{})
+	healer := &ArchiveHealer{
+		Target:   t.TempDir(),
+		Consumer: &state.Consumer{},
+		Open: func(ctx context.Context, consumer *state.Consumer) (eos.File, error) {
+			close(opening)
+			// finishes only once Do is giving up
+			<-ctx.Done()
+			return archive, nil
+		},
+	}
+	container := &tlc.Container{
+		Files: []*tlc.File{{Path: "a", Mode: 0o644, Size: 10}},
+	}
+
+	wounds := make(chan *Wound)
+	done := make(chan error, 1)
+	go func() {
+		done <- healer.Do(context.Background(), container, wounds)
+	}()
+
+	wounds <- &Wound{Kind: WoundKind_FILE, Index: 0, Start: 0, End: 10}
+	<-opening
+	// an unknown kind makes Do return while the archive is still opening
+	wounds <- &Wound{Kind: WoundKind(99)}
+
+	assert.ErrorContains(t, <-done, "Unknown wound kind")
+	assert.EqualValues(t, 1, archive.closes.Load())
+}
+
+// A cancelled heal must not look like a finished one, or Do can report
+// success for files it never healed.
+func Test_ArchiveHealerHealReportsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	healer := &ArchiveHealer{Consumer: &state.Consumer{}}
+	err := healer.heal(ctx, &tlc.Container{}, nil, make(chan int64), func(int64) {})
+	assert.ErrorIs(t, err, context.Canceled)
 }

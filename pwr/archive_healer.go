@@ -81,14 +81,20 @@ func (ah *ArchiveHealer) Do(parentCtx context.Context, container *tlc.Container,
 		ah.updateProgress()
 	}
 
+	healDone := make(chan struct{})
+	go func() {
+		defer close(healDone)
+		errs <- ah.heal(ctx, container, targetPool, fileIndices, onChunkHealed)
+	}()
+
+	// heal may still be opening or reading the archive when Do returns
+	// early, so stop it and wait before closing the archive.
 	defer func() {
+		cancel()
+		<-healDone
 		if ah.archiveFile != nil {
 			ah.archiveFile.Close()
 		}
-	}()
-
-	go func() {
-		errs <- ah.heal(ctx, container, targetPool, fileIndices, onChunkHealed)
 	}()
 
 	processWound := func(wound *Wound) error {
@@ -263,7 +269,7 @@ func (ah *ArchiveHealer) heal(ctx context.Context, container *tlc.Container, tar
 		select {
 		case <-ctx.Done():
 			// something else stopped the healing
-			return nil
+			return ctx.Err()
 		case fileIndex, ok := <-fileIndices:
 			if !ok {
 				// no more files to heal
