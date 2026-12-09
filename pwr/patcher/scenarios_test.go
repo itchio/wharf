@@ -984,8 +984,8 @@ func runSinglePatchingScenario(t *testing.T, scenario patchScenario, direction S
 			v1Heal := func() {
 				log("Healing to (v1)")
 				vctx := &pwr.ValidatorContext{
-					HealPath: "archive," + v1zip,
-					Consumer: consumer,
+					HealArchive: pwr.OpenArchivePath(v1zip),
+					Consumer:    consumer,
 				}
 				wtest.Must(t, vctx.Validate(context.Background(), outDir, v1Sig))
 				wtest.Must(t, assertValid(outDir, v1Sig))
@@ -1003,8 +1003,8 @@ func runSinglePatchingScenario(t *testing.T, scenario patchScenario, direction S
 			v2Heal := func() {
 				log("Healing to (v2)")
 				vctx := &pwr.ValidatorContext{
-					HealPath: "archive," + v2zip,
-					Consumer: consumer,
+					HealArchive: pwr.OpenArchivePath(v2zip),
+					Consumer:    consumer,
 				}
 				wtest.Must(t, vctx.Validate(context.Background(), outDir, v2Sig))
 				wtest.Must(t, assertValid(outDir, v2Sig))

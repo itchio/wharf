@@ -32,7 +32,9 @@ const MaxWoundSize int64 = 4 * 1024 * 1024 // 4MB
 // exist and have the right content)
 type ValidatorContext struct {
 	WoundsPath string
-	HealPath   string
+	// HealArchive, when set, heals wounds from the archive it opens.
+	// It is only called if there are wounds.
+	HealArchive ArchiveOpener
 
 	Consumer *state.Consumer
 
@@ -84,12 +86,16 @@ func (vctx *ValidatorContext) Validate(ctx context.Context, target string, signa
 		updateProgress()
 	}
 
+	if vctx.WoundsPath != "" && vctx.HealArchive != nil {
+		return fmt.Errorf("ValidatorContext: WoundsPath and HealArchive cannot both be set")
+	}
+
 	if vctx.FailFast {
 		if vctx.WoundsPath != "" {
 			return fmt.Errorf("ValidatorContext: FailFast is not compatible with WoundsPath")
 		}
-		if vctx.HealPath != "" {
-			return fmt.Errorf("ValidatorContext: FailFast is not compatible with HealPath")
+		if vctx.HealArchive != nil {
+			return fmt.Errorf("ValidatorContext: FailFast is not compatible with HealArchive")
 		}
 
 		vctx.WoundsConsumer = &WoundsGuardian{}
@@ -97,7 +103,7 @@ func (vctx *ValidatorContext) Validate(ctx context.Context, target string, signa
 		vctx.WoundsConsumer = &WoundsWriter{
 			WoundsPath: vctx.WoundsPath,
 		}
-	} else if vctx.HealPath != "" {
+	} else if vctx.HealArchive != nil {
 		// healers can deal with "everything missing"
 		err := os.MkdirAll(target, 0o755)
 		if err != nil {
@@ -122,9 +128,9 @@ func (vctx *ValidatorContext) Validate(ctx context.Context, target string, signa
 			}
 		}
 
-		healer, err := NewHealer(vctx.HealPath, target)
-		if err != nil {
-			return err
+		healer := &ArchiveHealer{
+			Open:   vctx.HealArchive,
+			Target: target,
 		}
 
 		woundsStateConsumer = &state.Consumer{

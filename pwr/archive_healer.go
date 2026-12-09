@@ -13,7 +13,6 @@ import (
 	"github.com/itchio/headway/united"
 
 	"github.com/itchio/httpkit/eos"
-	"github.com/itchio/httpkit/eos/option"
 
 	"github.com/itchio/wharf/ctxcopy"
 
@@ -32,8 +31,9 @@ type ArchiveHealer struct {
 	// the directory we should heal
 	Target string
 
-	// an eos path for the archive
-	ArchivePath string
+	// Open opens the archive to heal from. It is called at most once, and
+	// only if there are wounds to heal; the healer closes the file.
+	Open ArchiveOpener
 
 	archiveFile    eos.File
 	archiveFileErr error
@@ -239,7 +239,14 @@ func (ah *ArchiveHealer) openArchive(ctx context.Context) (eos.File, error) {
 	defer ah.archiveLock.Unlock()
 
 	ah.archiveOnce.Do(func() {
-		file, err := eos.Open(ctx, ah.ArchivePath, option.WithConsumer(ah.Consumer))
+		if ah.Open == nil {
+			ah.archiveFileErr = errors.New("ArchiveHealer: no Open function set")
+			return
+		}
+		file, err := ah.Open(ctx, ah.Consumer)
+		if err == nil && file == nil {
+			err = errors.New("ArchiveHealer: Open returned no file and no error")
+		}
 		ah.archiveFile = file
 		ah.archiveFileErr = err
 	})

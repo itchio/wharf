@@ -13,6 +13,7 @@ import (
 
 	"github.com/itchio/arkive/zip"
 	"github.com/itchio/headway/state"
+	"github.com/itchio/httpkit/eos"
 	"github.com/itchio/lake/pools"
 	"github.com/itchio/lake/tlc"
 	"github.com/itchio/randsource"
@@ -98,8 +99,20 @@ func Test_ArchiveHealer(t *testing.T) {
 	}
 
 	healDirect := func() {
-		healer, err := NewHealer(fmt.Sprintf("archive,%s", archivePath), targetDir)
-		assert.NoError(t, err)
+		// the archive is opened once for all the wounded files, with the
+		// healer's consumer
+		healerConsumer := &state.Consumer{}
+		opens := 0
+		healer := &ArchiveHealer{
+			Target: targetDir,
+			Open: func(ctx context.Context, c *state.Consumer) (eos.File, error) {
+				opens++
+				assert.Same(t, healerConsumer, c)
+				return OpenArchivePath(archivePath)(ctx, c)
+			},
+		}
+		healer.SetConsumer(healerConsumer)
+		defer func() { assert.Equal(t, 1, opens) }()
 
 		wounds := make(chan *Wound)
 		done := make(chan bool)
@@ -126,8 +139,8 @@ func Test_ArchiveHealer(t *testing.T) {
 
 	healValidate := func() {
 		vc := &ValidatorContext{
-			Consumer: consumer,
-			HealPath: fmt.Sprintf("archive,%s", archivePath),
+			Consumer:    consumer,
+			HealArchive: OpenArchivePath(archivePath),
 		}
 		wtest.Must(t, vc.Validate(context.Background(), targetDir, sigInfo))
 	}
@@ -170,4 +183,67 @@ func Test_ArchiveHealer(t *testing.T) {
 		doHeal()
 		assertAllFilesHealed()
 	}
+}
+
+func Test_ArchiveHealerOpensOnlyForFileWounds(t *testing.T) {
+	target := t.TempDir()
+	container := &tlc.Container{
+		Dirs: []*tlc.Dir{{Path: "some-dir", Mode: 0o755}},
+	}
+
+	for _, tc := range []struct {
+		name   string
+		wounds []*Wound
+	}{
+		{"no wounds", nil},
+		{"dir wounds only", []*Wound{{Kind: WoundKind_DIR, Index: 0}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opens := 0
+			healer := &ArchiveHealer{
+				Target: target,
+				Open: func(ctx context.Context, consumer *state.Consumer) (eos.File, error) {
+					opens++
+					return nil, fmt.Errorf("should not be needed")
+				},
+			}
+
+			wounds := make(chan *Wound, len(tc.wounds))
+			for _, w := range tc.wounds {
+				wounds <- w
+			}
+			close(wounds)
+			err := healer.Do(context.Background(), container, wounds)
+			assert.NoError(t, err)
+			assert.Equal(t, 0, opens)
+		})
+	}
+}
+
+func Test_ArchiveHealerOpenReturningNothing(t *testing.T) {
+	healer := &ArchiveHealer{
+		Open: func(ctx context.Context, consumer *state.Consumer) (eos.File, error) {
+			return nil, nil
+		},
+	}
+	_, err := healer.openArchive(context.Background())
+	assert.ErrorContains(t, err, "no file")
+}
+
+func Test_ValidatorFailFastRejectsHealArchive(t *testing.T) {
+	vc := &ValidatorContext{
+		FailFast:    true,
+		HealArchive: OpenArchivePath("/dev/null"),
+	}
+	err := vc.Validate(context.Background(), t.TempDir(), &SignatureInfo{Container: &tlc.Container{}})
+	assert.ErrorContains(t, err, "not compatible with HealArchive")
+}
+
+func Test_ValidatorRejectsWoundsPathWithHealArchive(t *testing.T) {
+	vc := &ValidatorContext{
+		WoundsPath:  filepath.Join(t.TempDir(), "wounds"),
+		HealArchive: OpenArchivePath("/dev/null"),
+	}
+	err := vc.Validate(context.Background(), t.TempDir(), &SignatureInfo{Container: &tlc.Container{}})
+	assert.ErrorContains(t, err, "cannot both be set")
 }
